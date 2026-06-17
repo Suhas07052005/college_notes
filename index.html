@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VaultNotes — Secure Note Taking</title>
+    <meta name="description" content="A beautiful, secure note-taking app with Code Mode encryption for privacy.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ===== Reset & Tokens ===== */
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #16161f;
+            --bg-card-hover: #1c1c28;
+            --bg-input: #111118;
+            --bg-glass: rgba(22, 22, 31, 0.85);
+            --text-primary: #e8e8ed;
+            --text-secondary: #8a8a9a;
+            --text-muted: #55556a;
+            --accent-primary: #7c3aed;
+            --accent-glow: rgba(124, 58, 237, 0.25);
+            --accent-gradient: linear-gradient(135deg, #7c3aed, #a78bfa);
+            --border-color: rgba(255, 255, 255, 0.06);
+            --border-active: rgba(124, 58, 237, 0.4);
+            --danger: #ef4444;
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
+            --shadow-md: 0 4px 20px rgba(0,0,0,0.3);
+            --shadow-lg: 0 8px 40px rgba(0,0,0,0.4);
+            --shadow-glow: 0 0 30px var(--accent-glow);
+            --transition-fast: 0.15s ease;
+            --transition-normal: 0.25s ease;
+            --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+        html { font-size:16px; -webkit-font-smoothing:antialiased; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed; top:-50%; left:-50%; width:200%; height:200%;
+            background: radial-gradient(ellipse at 30% 20%, rgba(124,58,237,0.06) 0%, transparent 50%),
+                        radial-gradient(ellipse at 70% 80%, rgba(34,211,238,0.04) 0%, transparent 50%);
+            pointer-events: none; z-index: 0;
+        }
+
+        /* ===== Layout ===== */
+        .app-container { position:relative; z-index:1; max-width:820px; margin:0 auto; padding:0 20px 60px; }
+
+        /* ===== Header ===== */
+        .app-header {
+            display:flex; align-items:center; justify-content:space-between;
+            padding:24px 0; border-bottom:1px solid var(--border-color);
+            margin-bottom:28px; flex-wrap:wrap; gap:16px;
+        }
+        .logo { display:flex; align-items:center; gap:12px; }
+        .logo-icon {
+            display:flex; align-items:center; justify-content:center;
+            width:42px; height:42px; background:var(--accent-gradient);
+            border-radius:var(--radius-md); color:white; box-shadow:var(--shadow-glow);
+        }
+        .logo h1 {
+            font-size:1.5rem; font-weight:700;
+            background:var(--accent-gradient); -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent; background-clip:text; letter-spacing:-0.02em;
+        }
+        .header-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+
+        /* ===== Toggle ===== */
+        .code-mode-toggle {
+            display:flex; align-items:center; gap:10px; padding:8px 14px;
+            background:var(--bg-card); border:1px solid var(--border-color);
+            border-radius:var(--radius-lg); transition:all var(--transition-normal);
+        }
+        .code-mode-toggle.active { border-color:var(--border-active); background:rgba(124,58,237,0.06); }
+        .toggle-label {
+            display:flex; align-items:center; gap:6px; font-size:0.82rem;
+            font-weight:500; color:var(--text-secondary); transition:color var(--transition-normal); user-select:none;
+        }
+        .code-mode-toggle.active .toggle-label { color:var(--text-primary); }
+        .toggle-switch {
+            position:relative; width:44px; height:24px; background:var(--bg-input);
+            border:1px solid var(--border-color); border-radius:100px;
+            cursor:pointer; transition:all var(--transition-normal); outline:none;
+        }
+        .toggle-switch:hover { border-color:var(--text-muted); }
+        .toggle-knob {
+            position:absolute; top:2px; left:2px; width:18px; height:18px;
+            background:var(--text-secondary); border-radius:50%; transition:all var(--transition-smooth);
+        }
+        .code-mode-toggle.active .toggle-switch { background:rgba(124,58,237,0.15); border-color:var(--accent-primary); }
+        .code-mode-toggle.active .toggle-knob { left:22px; background:var(--accent-primary); }
+
+        /* ===== Buttons ===== */
+        .btn {
+            display:inline-flex; align-items:center; gap:6px; padding:10px 18px;
+            font-family:'Inter',sans-serif; font-size:0.85rem; font-weight:500;
+            border:none; border-radius:var(--radius-md); cursor:pointer;
+            transition:all var(--transition-normal); outline:none; white-space:nowrap;
+        }
+        .btn-add { background:var(--accent-gradient); color:white; box-shadow:var(--shadow-sm); }
+        .btn-add:hover { transform:translateY(-1px); box-shadow:var(--shadow-glow), var(--shadow-md); }
+        .btn-add:active { transform:translateY(0); }
+        .btn-copy-all { background:var(--bg-card); color:var(--text-secondary); border:1px solid var(--border-color); }
+        .btn-copy-all:hover { background:var(--bg-card-hover); color:var(--text-primary); border-color:var(--border-active); }
+        .btn-icon {
+            display:inline-flex; align-items:center; justify-content:center;
+            width:34px; height:34px; padding:0; background:transparent;
+            color:var(--text-muted); border:none; border-radius:var(--radius-sm);
+            cursor:pointer; transition:all var(--transition-fast); outline:none;
+        }
+        .btn-icon:hover { background:rgba(255,255,255,0.05); color:var(--text-secondary); }
+        .btn-icon.btn-delete:hover { background:rgba(239,68,68,0.1); color:var(--danger); }
+        .btn-icon.btn-copy:hover { background:rgba(124,58,237,0.1); color:var(--accent-primary); }
+        .btn-icon.btn-edit:hover { background:rgba(124,58,237,0.1); color:var(--accent-primary); }
+
+        /* ===== Note Input ===== */
+        .add-note-section { margin-bottom:32px; }
+        .note-input-wrapper { position:relative; margin-bottom:12px; }
+        .note-input {
+            width:100%; min-height:120px; padding:18px 20px;
+            background:var(--bg-card); border:1px solid var(--border-color);
+            border-radius:var(--radius-lg); color:var(--text-primary);
+            font-family:'Inter',sans-serif; font-size:0.95rem; line-height:1.7;
+            resize:vertical; transition:all var(--transition-normal); outline:none;
+        }
+        .note-input::placeholder { color:var(--text-muted); }
+        .note-input:focus { border-color:var(--border-active); box-shadow:0 0 0 3px var(--accent-glow); background:var(--bg-secondary); }
+        .code-mode-active .note-input { word-spacing:0.3em; }
+        .input-actions { display:flex; align-items:center; justify-content:space-between; }
+        .char-count { font-size:0.78rem; color:var(--text-muted); padding-left:4px; }
+
+        /* ===== Notes ===== */
+        .notes-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+        .notes-header h2 { font-size:1.1rem; font-weight:600; }
+        .note-count { font-size:0.8rem; color:var(--text-muted); font-weight:500; }
+        .notes-container { display:flex; flex-direction:column; gap:12px; }
+
+        /* ===== Note Card ===== */
+        .note-card {
+            background:var(--bg-card); border:1px solid var(--border-color);
+            border-radius:var(--radius-lg); padding:18px 20px;
+            transition:all var(--transition-normal);
+            animation:noteSlideIn 0.35s cubic-bezier(0.4,0,0.2,1);
+        }
+        .note-card:hover { border-color:rgba(255,255,255,0.1); background:var(--bg-card-hover); }
+        .note-content {
+            width:100%; border:none; background:transparent; color:var(--text-primary);
+            font-family:'Inter',sans-serif; font-size:0.92rem; line-height:1.7;
+            resize:none; outline:none; overflow:hidden;
+            padding:0; margin-bottom:12px; display:block;
+        }
+        .note-content:focus {
+            background: var(--bg-input);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            margin: -8px -10px;
+            margin-bottom: 4px;
+        }
+        .note-footer {
+            display:flex; align-items:center; justify-content:space-between;
+            padding-top:10px; border-top:1px solid var(--border-color);
+        }
+        .note-timestamp { font-size:0.75rem; color:var(--text-muted); }
+        .note-actions { display:flex; gap:4px; }
+
+        /* ===== Empty State ===== */
+        .empty-state { text-align:center; padding:60px 20px; animation:fadeIn 0.5s ease; }
+        .empty-icon { display:flex; justify-content:center; margin-bottom:16px; color:var(--text-muted); opacity:0.4; }
+        .empty-state h3 { font-size:1.1rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px; }
+        .empty-state p { font-size:0.88rem; color:var(--text-muted); }
+
+        /* ===== Toast ===== */
+        .toast {
+            position:fixed; bottom:30px; left:50%;
+            transform:translateX(-50%) translateY(80px);
+            display:flex; align-items:center; gap:8px; padding:12px 22px;
+            background:var(--bg-glass); backdrop-filter:blur(16px);
+            border:1px solid var(--border-color); border-radius:var(--radius-lg);
+            color:var(--text-primary); font-size:0.85rem; font-weight:500;
+            box-shadow:var(--shadow-lg); opacity:0; transition:all var(--transition-smooth);
+            z-index:1000; pointer-events:none;
+        }
+        .toast.visible { transform:translateX(-50%) translateY(0); opacity:1; }
+        .toast svg { color:#4ade80; flex-shrink:0; }
+        .note-card.removing { animation:noteSlideOut 0.3s cubic-bezier(0.4,0,0.2,1) forwards; }
+
+        /* ===== Animations ===== */
+        @keyframes noteSlideIn { from { opacity:0; transform:translateY(-12px) scale(0.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes noteSlideOut { from { opacity:1; transform:translateY(0) scale(1); max-height:300px; margin-bottom:12px; padding:18px 20px; } to { opacity:0; transform:translateY(-8px) scale(0.96); max-height:0; margin-bottom:0; padding:0 20px; border-width:0; } }
+        @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+        /* ===== Scrollbar ===== */
+        ::-webkit-scrollbar { width:6px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.08); border-radius:100px; }
+        ::-webkit-scrollbar-thumb:hover { background:rgba(255,255,255,0.12); }
+
+        /* ===== Responsive ===== */
+        @media (max-width:600px) {
+            .app-container { padding:0 14px 40px; }
+            .app-header { padding:18px 0; flex-direction:column; align-items:flex-start; }
+            .header-actions { width:100%; justify-content:space-between; }
+            .note-input { min-height:100px; padding:14px 16px; font-size:16px; }
+            .note-card { padding:14px 16px; }
+            .btn { padding:12px 18px; font-size:0.9rem; }
+            .btn-icon { width:40px; height:40px; }
+            .btn-add { padding:12px 20px; }
+            .edit-textarea { font-size:16px; padding:14px 16px; }
+            .btn-save, .btn-cancel { padding:10px 20px; font-size:0.85rem; }
+            .toggle-switch { width:48px; height:26px; }
+            .toggle-knob { width:20px; height:20px; }
+            .code-mode-toggle.active .toggle-knob { left:24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+                    </svg>
+                </div>
+                <h1>VaultNotes</h1>
+            </div>
+            <div class="header-actions">
+                <div class="code-mode-toggle" id="codeModeToggle">
+                    <div class="toggle-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+                        </svg>
+                        <span>Code Mode</span>
+                    </div>
+                    <button class="toggle-switch" id="toggleSwitch" aria-label="Toggle Code Mode">
+                        <span class="toggle-knob"></span>
+                    </button>
+                </div>
+                <button class="btn btn-copy-all" id="copyAllBtn" title="Copy all notes">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                    </svg>
+                    <span>Copy All</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main -->
+        <main class="main-content">
+            <div class="add-note-section">
+                <div class="note-input-wrapper">
+                    <textarea id="noteInput" class="note-input" placeholder="Start typing your note here..." rows="4"></textarea>
+                </div>
+                <div class="input-actions">
+                    <span class="char-count" id="charCount">0 characters</span>
+                    <button class="btn btn-add" id="addNoteBtn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        <span>Add Note</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="notes-header" id="notesHeader">
+                <h2>Your Notes</h2>
+                <span class="note-count" id="noteCount">0 notes</span>
+            </div>
+            <div class="notes-container" id="notesContainer">
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                        </svg>
+                    </div>
+                    <h3>No notes yet</h3>
+                    <p>Start typing above to create your first note</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- Toast -->
+        <div class="toast" id="toast">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            <span id="toastMessage">Copied!</span>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        var noteInput = document.getElementById('noteInput');
+        var addNoteBtn = document.getElementById('addNoteBtn');
+        var notesContainer = document.getElementById('notesContainer');
+        var emptyState = document.getElementById('emptyState');
+        var notesHeader = document.getElementById('notesHeader');
+        var noteCount = document.getElementById('noteCount');
+        var charCount = document.getElementById('charCount');
+        var toggleSwitch = document.getElementById('toggleSwitch');
+        var codeModeToggle = document.getElementById('codeModeToggle');
+        var copyAllBtn = document.getElementById('copyAllBtn');
+        var toast = document.getElementById('toast');
+        var toastMessage = document.getElementById('toastMessage');
+
+        // State
+        var notes = [];
+        try { notes = JSON.parse(localStorage.getItem('vaultnotes') || '[]'); } catch(e) { notes = []; }
+        var isCodeMode = false;
+        try { isCodeMode = JSON.parse(localStorage.getItem('vaultnotes_codemode') || 'false'); } catch(e) {}
+
+        // Code mode state
+        var realText = '';
+        var lastCoded = '';
+
+        // Character mapping
+        var CODE_CHARS = 'abcdef0123456789xywzqrpnmkjhg';
+        var PRESERVE = ' \t\n\r.,;:!\'"?-()[]{}/@&';
+
+        function isPreserved(ch) { return PRESERVE.indexOf(ch) !== -1; }
+
+        function charToCode(ch, idx) {
+            return CODE_CHARS[(ch.charCodeAt(0) * 7 + idx * 13) % CODE_CHARS.length];
+        }
+
+        function toCode(text) {
+            if (!text) return '';
+            var r = '';
+            for (var i = 0; i < text.length; i++) {
+                r += isPreserved(text[i]) ? text[i] : charToCode(text[i], i);
+            }
+            return r;
+        }
+
+        // Toast
+        var toastTimer;
+        function showToast(msg) {
+            toastMessage.textContent = msg;
+            toast.classList.add('visible');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function() { toast.classList.remove('visible'); }, 2200);
+        }
+
+        // Storage
+        function saveNotes() { try { localStorage.setItem('vaultnotes', JSON.stringify(notes)); } catch(e) {} }
+        function saveCodeMode() { try { localStorage.setItem('vaultnotes_codemode', JSON.stringify(isCodeMode)); } catch(e) {} }
+
+        // Timestamp
+        function formatTime(ts) {
+            var d = new Date(ts), now = new Date(), diff = now - d;
+            if (diff < 60000) return 'Just now';
+            if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+            if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+            return d.toLocaleDateString('en-US', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+        }
+
+        // Escape HTML
+        function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+        // Get real text from input
+        function getInputText() { return isCodeMode ? realText : noteInput.value; }
+
+        // Char count
+        function updateCharCount() {
+            var len = getInputText().length;
+            charCount.textContent = len + ' character' + (len !== 1 ? 's' : '');
+        }
+
+        // Render notes
+        function renderNotes() {
+            var cards = notesContainer.querySelectorAll('.note-card');
+            for (var c = 0; c < cards.length; c++) cards[c].remove();
+
+            if (notes.length === 0) {
+                emptyState.style.display = 'block';
+                notesHeader.style.display = 'none';
+            } else {
+                emptyState.style.display = 'none';
+                notesHeader.style.display = 'flex';
+            }
+            noteCount.textContent = notes.length + ' note' + (notes.length !== 1 ? 's' : '');
+
+            for (var i = 0; i < notes.length; i++) {
+                (function(idx) {
+                    var note = notes[idx];
+                    var card = document.createElement('div');
+                    card.className = 'note-card' + (isCodeMode ? ' code-mode' : '');
+                    card.dataset.index = idx;
+
+                    var time = isCodeMode ? toCode(formatTime(note.timestamp)) : formatTime(note.timestamp);
+
+                    // Note text as a textarea (looks like plain text)
+                    var ta = document.createElement('textarea');
+                    ta.className = 'note-content';
+                    ta.value = isCodeMode ? toCode(note.text) : note.text;
+                    ta.rows = 1;
+                    ta.style.fontSize = '16px'; // prevent iOS zoom
+
+                    // Auto-resize
+                    function autoResize() {
+                        ta.style.height = '0';
+                        ta.style.height = ta.scrollHeight + 'px';
+                    }
+
+                    // When tapped in code mode: show real text for editing
+                    ta.addEventListener('focus', function() {
+                        if (isCodeMode) {
+                            ta.value = note.text;
+                            autoResize();
+                        }
+                    });
+
+                    // On blur: save and show coded again
+                    ta.addEventListener('blur', function() {
+                        var newText = ta.value.trim();
+                        if (newText && newText !== notes[idx].text) {
+                            notes[idx].text = newText;
+                            notes[idx].timestamp = Date.now();
+                            saveNotes();
+                            showToast('Note saved');
+                        }
+                        // Re-show coded text if code mode
+                        if (isCodeMode) {
+                            ta.value = toCode(notes[idx].text);
+                            autoResize();
+                        }
+                    });
+
+                    ta.addEventListener('input', autoResize);
+
+                    // Footer
+                    var footer = document.createElement('div');
+                    footer.className = 'note-footer';
+                    footer.innerHTML =
+                        '<span class="note-timestamp">' + time + '</span>' +
+                        '<div class="note-actions">' +
+                        '<button class="btn-icon btn-copy" title="Copy" data-index="' + idx + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>' +
+                        '<button class="btn-icon btn-delete" title="Delete" data-index="' + idx + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg></button>' +
+                        '</div>';
+
+                    card.appendChild(ta);
+                    card.appendChild(footer);
+                    notesContainer.insertBefore(card, emptyState);
+
+                    // Resize after in DOM
+                    requestAnimationFrame(autoResize);
+                })(i);
+            }
+        }
+
+        // Add note
+        function addNote() {
+            var text = getInputText().trim();
+            if (!text) { noteInput.focus(); return; }
+            notes.unshift({ text: text, timestamp: Date.now(), id: Date.now() + Math.random() });
+            saveNotes();
+            noteInput.value = '';
+            realText = '';
+            lastCoded = '';
+            updateCharCount();
+            renderNotes();
+            showToast('Note added');
+        }
+
+        // Delete note
+        function deleteNote(i) {
+            var card = notesContainer.querySelector('[data-index="' + i + '"]');
+            if (card) {
+                card.classList.add('removing');
+                setTimeout(function() { notes.splice(i, 1); saveNotes(); renderNotes(); showToast('Note deleted'); }, 300);
+            }
+        }
+
+
+
+        // Copy
+        function copyNote(i) {
+            if (!notes[i]) return;
+            navigator.clipboard.writeText(notes[i].text).then(function() { showToast('Note copied'); }).catch(function() { fallbackCopy(notes[i].text); });
+        }
+        function copyAllNotes() {
+            if (notes.length === 0) { showToast('No notes to copy'); return; }
+            var all = notes.map(function(n) { return n.text; }).join('\n\n');
+            navigator.clipboard.writeText(all).then(function() { showToast(notes.length + ' note' + (notes.length > 1 ? 's' : '') + ' copied'); }).catch(function() { fallbackCopy(all); });
+        }
+        function fallbackCopy(text) {
+            var t = document.createElement('textarea');
+            t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+            document.body.appendChild(t); t.select();
+            try { document.execCommand('copy'); showToast('Copied'); } catch(e) { showToast('Failed to copy'); }
+            document.body.removeChild(t);
+        }
+
+        // ============================
+        // CODE MODE — Diff-based
+        // Works on ALL devices (mobile + desktop)
+        // ============================
+        function codeModeHandleInput() {
+            var currentVal = noteInput.value;
+            var cursor = noteInput.selectionStart;
+
+            // Find where old coded value and new value differ from the LEFT
+            var left = 0;
+            while (left < lastCoded.length && left < currentVal.length && currentVal[left] === lastCoded[left]) {
+                left++;
+            }
+
+            // Find where they differ from the RIGHT
+            var rightOld = lastCoded.length;
+            var rightNew = currentVal.length;
+            while (rightOld > left && rightNew > left && currentVal[rightNew - 1] === lastCoded[rightOld - 1]) {
+                rightOld--;
+                rightNew--;
+            }
+
+            // The new real text that was inserted
+            var insertedReal = currentVal.slice(left, rightNew);
+            var deletedCount = rightOld - left;
+
+            // Apply change to realText
+            realText = realText.slice(0, left) + insertedReal + realText.slice(left + deletedCount);
+
+            // Regenerate coded display
+            var newCoded = toCode(realText);
+            noteInput.value = newCoded;
+            lastCoded = newCoded;
+
+            // Restore cursor
+            var newCursor = left + insertedReal.length;
+            noteInput.setSelectionRange(newCursor, newCursor);
+            updateCharCount();
+        }
+
+        // Toggle
+        function toggleCodeMode() {
+            if (!isCodeMode) {
+                realText = noteInput.value;
+                isCodeMode = true;
+                lastCoded = toCode(realText);
+                noteInput.value = lastCoded;
+            } else {
+                isCodeMode = false;
+                noteInput.value = realText;
+                realText = '';
+                lastCoded = '';
+            }
+            saveCodeMode();
+            applyCodeMode();
+            renderNotes();
+            updateCharCount();
+        }
+
+        function applyCodeMode() {
+            if (isCodeMode) {
+                codeModeToggle.classList.add('active');
+                document.querySelector('.add-note-section').classList.add('code-mode-active');
+            } else {
+                codeModeToggle.classList.remove('active');
+                document.querySelector('.add-note-section').classList.remove('code-mode-active');
+            }
+        }
+
+        // ============================
+        // Event Listeners
+        // ============================
+        addNoteBtn.addEventListener('click', addNote);
+
+        noteInput.addEventListener('input', function() {
+            if (isCodeMode) {
+                try { codeModeHandleInput(); } catch(e) {}
+            } else {
+                updateCharCount();
+            }
+        });
+
+        noteInput.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); addNote(); }
+        });
+
+        noteInput.addEventListener('copy', function(e) {
+            if (!isCodeMode) return;
+            try { e.preventDefault(); e.clipboardData.setData('text/plain', realText.slice(noteInput.selectionStart, noteInput.selectionEnd)); } catch(err) {}
+        });
+
+        noteInput.addEventListener('cut', function(e) {
+            if (!isCodeMode) return;
+            try {
+                e.preventDefault();
+                var s = noteInput.selectionStart, end = noteInput.selectionEnd;
+                e.clipboardData.setData('text/plain', realText.slice(s, end));
+                realText = realText.slice(0, s) + realText.slice(end);
+                lastCoded = toCode(realText);
+                noteInput.value = lastCoded;
+                noteInput.setSelectionRange(s, s);
+                updateCharCount();
+            } catch(err) {}
+        });
+
+        toggleSwitch.addEventListener('click', toggleCodeMode);
+        copyAllBtn.addEventListener('click', copyAllNotes);
+
+        notesContainer.addEventListener('click', function(e) {
+            var btn;
+            if ((btn = e.target.closest('.btn-copy'))) copyNote(+btn.dataset.index);
+            else if ((btn = e.target.closest('.btn-delete'))) deleteNote(+btn.dataset.index);
+        });
+
+        // Init
+        if (isCodeMode) {
+            realText = noteInput.value || '';
+            lastCoded = toCode(realText);
+            noteInput.value = lastCoded;
+        }
+        applyCodeMode();
+        renderNotes();
+        updateCharCount();
+    })();
+    </script>
+</body>
+</html>
